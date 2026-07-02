@@ -1,0 +1,305 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String               @id @default(uuid())
+  email              String               @unique
+  password           String?
+  name               String
+  role               Role                 @default(STUDENT)
+  googleId           String?              @unique
+  facebookId         String?              @unique
+  avatar             String?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  scheduledInterview Json?
+  status             UserStatus           @default(ACTIVE)
+  sessions           InterviewSession[]
+  aiSessions         AiInterviewSession[]
+  resume             Resume?
+  progress           UserProgress?
+}
+
+model UserProgress {
+  id             String   @id @default(uuid())
+  userId         String   @unique
+  xp             Int      @default(0)
+  level          Int      @default(1)
+  streak         Int      @default(0)
+  lastActivityAt DateTime @default(now())
+  badges         Json     @default("[]")
+  achievements   Json     @default("[]")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  user           User     @relation(fields: [userId], references: [id])
+
+  @@index([xp])
+}
+
+model Resume {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  content   String
+  parsed    Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model Question {
+  id                  String              @id @default(uuid())
+  type                InterviewType       @default(TECHNICAL)
+  domain              Domain
+  difficulty          Difficulty
+  content             String
+  idealAnswer         String
+  keyConcepts         String
+  rubric              String
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  category            QuestionCategory
+  evaluationNotes     String?
+  externalId          String?
+  externalSource      String?
+  problemStatement    String
+  source              QuestionSource      @default(ADMIN)
+  status              QuestionStatus      @default(DRAFT)
+  title               String
+  topic               String
+  aiHints             String[]
+  companyTags         String[]
+  estimatedAnswerTime Int?
+  evaluationCriteria  Json?
+  expectedConcepts    String[]
+  experienceLevel     ExperienceLevel     @default(MID)
+  followUpQuestions   String[]
+  questionStyle       QuestionStyle       @default(CONCEPTUAL)
+  skills              String[]
+  techStack           String[]
+  sessions            InterviewQuestion[]
+
+  @@unique([externalSource, externalId])
+  @@index([domain, difficulty])
+  @@index([category, topic])
+  @@index([status])
+}
+
+model InterviewSession {
+  id          String              @id @default(uuid())
+  userId      String
+  type        InterviewType
+  domain      Domain
+  difficulty  Difficulty
+  topics      Json
+  status      SessionStatus       @default(CREATED)
+  messages    Json
+  score       Float?
+  feedback    String?
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  metadata    Json?
+  questions   InterviewQuestion[]
+  user        User                @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model InterviewQuestion {
+  id         String                  @id @default(uuid())
+  sessionId  String
+  questionId String
+  userAnswer String?
+  evaluation String?
+  score      Float?
+  order      Int                     @default(0)
+  status     InterviewQuestionStatus @default(PENDING)
+  question   Question                @relation(fields: [questionId], references: [id])
+  session    InterviewSession        @relation(fields: [sessionId], references: [id])
+
+  @@index([sessionId])
+  @@index([questionId])
+}
+
+model Skill {
+  id                                          String          @id
+  name                                        String          @unique
+  description                                 String?
+  difficulty                                  Difficulty      @default(MEDIUM)
+  tags                                        String[]
+  categoryId                                  String?
+  createdAt                                   DateTime        @default(now())
+  updatedAt                                   DateTime
+  SkillCategory                               SkillCategory?  @relation(fields: [categoryId], references: [id])
+  SkillRelation_SkillRelation_sourceIdToSkill SkillRelation[] @relation("SkillRelation_sourceIdToSkill")
+  SkillRelation_SkillRelation_targetIdToSkill SkillRelation[] @relation("SkillRelation_targetIdToSkill")
+}
+
+model SkillCategory {
+  id          String   @id
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime
+  Skill       Skill[]
+}
+
+model SkillRelation {
+  id                                  String       @id
+  sourceId                            String
+  targetId                            String
+  relationType                        RelationType @default(HIERARCHY)
+  Skill_SkillRelation_sourceIdToSkill Skill        @relation("SkillRelation_sourceIdToSkill", fields: [sourceId], references: [id], onDelete: Cascade)
+  Skill_SkillRelation_targetIdToSkill Skill        @relation("SkillRelation_targetIdToSkill", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceId, targetId, relationType])
+}
+
+enum Role {
+  STUDENT
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  BANNED
+}
+
+enum InterviewQuestionStatus {
+  PENDING
+  ASKED
+  ANSWERED
+  EVALUATED
+}
+
+enum InterviewType {
+  HR
+  TECHNICAL
+  RESUME_BASED
+}
+
+enum Domain {
+  DSA
+  WEB_DEV
+  DATA_SCIENCE
+  ML
+  DATA_ANALYST
+  SYSTEM_DESIGN
+  BEHAVIORAL
+  DATABASE
+  CORE_CS
+  RESUME
+  FRONTEND
+  BACKEND
+  FULLSTACK
+  MOBILE
+  DEVOPS
+  CLOUD
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum SessionStatus {
+  CREATED
+  IN_PROGRESS
+  SUBMITTED
+  EVALUATED
+  COMPLETED
+  REPORTED
+  PENDING_REVIEW
+}
+
+enum QuestionCategory {
+  DSA
+  SYSTEM_DESIGN
+  BEHAVIORAL
+}
+
+enum QuestionStatus {
+  ACTIVE
+  DRAFT
+}
+
+enum QuestionSource {
+  ADMIN
+  IMPORTED
+}
+
+enum ExperienceLevel {
+  FRESHER
+  JUNIOR
+  MID
+  SENIOR
+}
+
+enum QuestionStyle {
+  CONCEPTUAL
+  CODING
+  DEBUGGING
+  SCENARIO_BASED
+  SYSTEM_DESIGN
+}
+
+enum RelationType {
+  HIERARCHY
+  RELATED
+}
+
+model AiInterviewSession {
+  id           String               @id @default(uuid())
+  userId       String
+  role         String
+  difficulty   String               // Easy, Medium, Hard
+  startedAt    DateTime             @default(now())
+  endedAt      DateTime?
+  score        Float?
+  status       String               @default("IN_PROGRESS") // IN_PROGRESS, COMPLETED
+  messages     AiInterviewMessage[]
+  analysis     AiInterviewAnalysis?
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AiInterviewMessage {
+  id                String             @id @default(uuid())
+  sessionId         String
+  sender            String             // AI, USER
+  message           String
+  timestamp         DateTime           @default(now())
+  evaluationQuality String?            // STRONG, PARTIAL, VAGUE, INCORRECT
+  feedback          String?
+  score             Int?
+  session           AiInterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+}
+
+model AiInterviewAnalysis {
+  id                   String             @id @default(uuid())
+  sessionId            String             @unique
+  technicalScore       Float
+  communicationScore   Float
+  problemSolvingScore  Float
+  confidenceScore      Float
+  clarityScore         Float
+  domainKnowledgeScore Float
+  overallScore         Float
+  strengths            Json               // string[]
+  weaknesses           Json               // string[]
+  improvementAreas     Json               // string[]
+  suggestedTopics      Json               // string[]
+  verdict              String             // "Strong Hire" | "Hire" | "Borderline" | "Reject"
+  session              AiInterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
