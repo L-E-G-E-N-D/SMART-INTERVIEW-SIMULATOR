@@ -1,0 +1,64 @@
+name: CI Build Verification
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: 18
+        cache: 'npm'
+        cache-dependency-path: |
+          backend/package-lock.json
+          frontend/package-lock.json
+
+    # 1. Install & build backend
+    - name: Install backend dependencies
+      run: |
+        cd backend
+        npm ci
+      env:
+        DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+
+    - name: Generate Prisma client
+      run: |
+        cd backend
+        npx prisma generate
+      env:
+        DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+
+    - name: Build backend
+      run: |
+        cd backend
+        npm run build
+      env:
+        DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+
+    # 2. Install & build frontend
+    - name: Install frontend dependencies
+      run: |
+        cd frontend
+        npm ci
+
+    - name: Build frontend
+      run: |
+        cd frontend
+        npm run build
+
+    # 3. Verify Docker builds
+    - name: Verify Docker Compose Build
+      run: |
+        docker compose build
+      env:
+        DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
